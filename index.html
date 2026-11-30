@@ -26,8 +26,13 @@ select,input{font:inherit;color:var(--tx);background:var(--card);border:1px soli
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:14px}
 .stat b{font-size:28px;display:block}.stat span{color:var(--mu)}
 .grid2{display:grid;grid-template-columns:2fr 1fr;gap:14px;margin-bottom:14px}
-@media(max-width:900px){.grid2{grid-template-columns:1fr}aside{width:64px}.logo span,nav button{font-size:0}nav button::first-letter{font-size:14px}}
-@media(max-width:620px){body{flex-direction:column}aside{width:auto;flex-direction:row;overflow-x:auto;padding:8px;border-right:0;border-bottom:1px solid var(--bd)}.logo{display:none}nav{display:flex;gap:4px}nav button{font-size:13px;width:auto;white-space:nowrap}}
+aside{position:sticky;top:0;height:100vh;align-self:flex-start}
+nav button em{font-style:normal;margin-right:8px}
+.g11{grid-template-columns:1fr 1fr}
+.toast{position:fixed;right:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));background:var(--pr);color:#fff;padding:10px 14px;border-radius:10px;max-width:min(320px,90vw);z-index:20;box-shadow:0 6px 20px #0004}
+@media(max-width:1100px){.kan{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:900px){.grid2,.grid2.g11{grid-template-columns:1fr}aside{width:64px;align-items:center}.logo span,nav button span{display:none}nav button em{margin:0;font-size:18px}nav button{text-align:center;padding:10px 0}.logo{padding:0 0 16px}}
+@media(max-width:620px){body{display:block}aside{position:fixed;left:0;right:0;bottom:0;top:auto;height:auto;width:auto;flex-direction:row;justify-content:space-around;padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px));border-right:0;border-top:1px solid var(--bd);z-index:10}.logo{display:none}nav{display:flex;width:100%;gap:4px}nav button{flex:1;display:flex;flex-direction:column;align-items:center;font-size:11px;padding:6px 0}nav button span{display:block}nav button em{font-size:20px}main{padding:12px 12px 90px}.kan{display:flex;scroll-snap-type:x mandatory;gap:10px}.col{min-width:78%;scroll-snap-align:start}.stats{grid-template-columns:1fr 1fr}.cal{gap:2px}.cal .d{min-height:50px;padding:2px;font-size:10px}.cal .d i{font-size:0;width:6px;height:6px;padding:0;display:inline-block;border-radius:50%;margin:2px 2px 0 0}.bars{gap:3px}.lbl{font-size:8px;gap:3px}header .sp{display:none}header>*{flex:1 1 auto}select,input,.btn{font-size:16px}.acts button{min-height:34px}.toast{bottom:80px}}
 .kan{display:grid;grid-template-columns:repeat(4,minmax(150px,1fr));gap:10px;overflow-x:auto}
 .col{background:var(--bg);border-radius:10px;padding:8px;min-height:120px}
 .col h3{margin:0 0 8px;font-size:13px;padding:6px 8px;border-radius:6px;display:flex;justify-content:space-between}
@@ -53,18 +58,18 @@ dialog::backdrop{background:#0008}dialog label{display:block;margin:8px 0 3px;co
 .big{font-size:34px;font-weight:700}
 </style></head><body>
 <aside><div class="logo"><i></i><span>Workspace</span></div>
-<nav id="nav"><button data-v="dash" class="on">Overview</button><button data-v="cal">Calendar</button><button data-v="hist">History</button></nav></aside>
+<nav id="nav"><button data-v="dash" class="on"><em>🏠</em><span>Overview</span></button><button data-v="cal"><em>📅</em><span>Calendar</span></button><button data-v="hist"><em>🕘</em><span>History</span></button></nav></aside>
 <main>
 <header><div><h1 id="ttl">Overview</h1><p>Manage and track your work and schedule</p></div><div class="sp"></div>
 <span class="clock" id="clk"></span>
 <select id="tz" aria-label="Time zone"></select>
-<button class="btn g" id="th" aria-label="Toggle theme">Theme</button>
+<button class="btn g" id="bell">🔔 Enable reminders</button><button class="btn g" id="th" aria-label="Toggle theme">Theme</button>
 <button class="btn" id="add">+ Add task</button></header>
 <section id="v"></section></main>
 <dialog id="dlg"><h2 style="margin:0">New task</h2>
 <label for="fn">Title</label><input id="fn">
 <label for="ft">Tag</label><select id="ft"><option>Design</option><option>Research</option><option>Review</option><option>Meeting</option><option>Finance</option><option>Development</option></select>
-<label for="fd">Due (in selected time zone)</label><input id="fd" type="datetime-local">
+<label for="fd">Due (in selected time zone)</label><input id="fd" type="datetime-local"><label for="fr">Reminder</label><select id="fr"><option value="">No reminder</option><option value="0">At due time</option><option value="10" selected>10 minutes before</option><option value="30">30 minutes before</option><option value="60">1 hour before</option><option value="1440">1 day before</option></select>
 <div style="display:flex;gap:8px;margin-top:14px;justify-content:flex-end"><button class="btn g" id="cx">Cancel</button><button class="btn" id="sv">Save task</button></div></dialog>
 <script>
 const $=s=>document.querySelector(s),H=3600e3,D=24*H;
@@ -91,7 +96,7 @@ function log(m){S.hist.unshift({ts:now(),m});S.hist=S.hist.slice(0,200)}
 function move(id,dir){const t=S.tasks.find(x=>x.id==id),i=ST.findIndex(s=>s[0]===t.st),j=i+dir;if(j<0||j>3)return;t.st=ST[j][0];t.doneAt=t.st==='done'?now():null;log((t.st==='done'?'Completed':'Moved')+` “${t.title}”`+(t.st==='done'?'':` to ${ST[j][1]}`));save();render()}
 function del(id){const t=S.tasks.find(x=>x.id==id);S.tasks=S.tasks.filter(x=>x.id!=id);log(`Deleted “${t.title}”`);save();render()}
 function streak(){const days=new Set(S.tasks.filter(t=>t.doneAt).map(t=>key(t.doneAt)));let n=0,c=now();if(!days.has(key(c)))c-=D;while(days.has(key(c))){n++;c-=D}return n}
-function card(t){const l=late(t);return`<div class="t${l?' late':''}"><b>${esc(t.title)}</b><span class="tag">${t.tag}</span><br><small class="${l?'red':''}">${l?'Late by '+dur(now()-t.due)+' · ':''}${when(t.due)}</small><div class="acts"><button data-m="${t.id}:-1" aria-label="Move back">←</button><button data-m="${t.id}:1" aria-label="Move forward">→</button><button data-d="${t.id}" aria-label="Delete">✕</button></div></div>`}
+function card(t){const l=late(t);return`<div class="t${l?' late':''}"><b>${esc(t.title)}${t.rem!=null?' 🔔':''}</b><span class="tag">${t.tag}</span><br><small class="${l?'red':''}">${l?'Late by '+dur(now()-t.due)+' · ':''}${when(t.due)}</small><div class="acts"><button data-m="${t.id}:-1" aria-label="Move back">←</button><button data-m="${t.id}:1" aria-label="Move forward">→</button><button data-d="${t.id}" aria-label="Delete">✕</button></div></div>`}
 function dash(){const T=S.tasks,dn=T.filter(t=>t.st==='done').length,pr=T.filter(t=>t.st==='prog').length,lt=T.filter(late).sort((a,b)=>a.due-b.due),k=key(now());
 const today=T.filter(t=>t.st!=='done'&&key(t.due)===k).sort((a,b)=>a.due-b.due),up=T.filter(t=>t.st!=='done'&&t.due>now()).sort((a,b)=>a.due-b.due).slice(0,4);
 const bars=[...Array(14)].map((_,i)=>{const ts=now()-(13-i)*D,kk=key(ts);return{l:fmt(ts,{day:'numeric'}),n:T.filter(t=>t.doneAt&&key(t.doneAt)===kk).length}}),mx=Math.max(1,...bars.map(b=>b.n));
@@ -99,7 +104,7 @@ return`<div class="stats"><div class="card stat"><span>Total tasks</span><b>${T.
 <div class="card" style="margin-bottom:14px"><h2>My tasks</h2><div class="kan">${ST.map(([s,n])=>`<div class="col" data-s="${s}"><h3>${n}<span>${T.filter(t=>t.st===s).length}</span></h3>${T.filter(t=>t.st===s).sort((a,b)=>a.due-b.due).map(card).join('')}</div>`).join('')}</div></div>
 <div class="grid2"><div class="card"><h2>Completion streak · last 14 days</h2><div class="bars" style="margin-top:18px">${bars.map(b=>`<div class="${b.n?'':'z'}" style="height:${b.n?Math.max(8,b.n/mx*100):3}%" title="${b.n} done"><span>${b.n||''}</span></div>`).join('')}</div><div class="lbl">${bars.map(b=>`<span>${b.l}</span>`).join('')}</div><p class="mu" style="margin:10px 0 0">You are on a <b style="color:var(--tx)">${streak()}-day</b> streak. Finish one task today to keep it going.</p></div>
 <div class="card"><h2>Delayed projects</h2>${lt.length?`<div class="row"><span>Total delay</span><b class="red">${dur(lt.reduce((a,t)=>a+now()-t.due,0))}</b></div><div class="row"><span>Average per task</span><b>${dur(lt.reduce((a,t)=>a+now()-t.due,0)/lt.length)}</b></div><div class="row"><span>Longest delay</span><b>${esc(lt[0].title)} · ${dur(now()-lt[0].due)}</b></div>`+lt.map(t=>`<div class="row"><span>${esc(t.title)}<br><small class="mu">Due ${when(t.due)}</small></span><span class="red">${dur(now()-t.due)} late</span></div>`).join(''):'<p class="mu">Nothing is late. Nice work.</p>'}<p class="mu" style="margin:8px 0 0">Finished late so far: ${T.filter(t=>t.doneAt&&t.doneAt>t.due).length} task(s)</p></div></div>
-<div class="grid2" style="grid-template-columns:1fr 1fr"><div class="card"><h2>Today’s schedule</h2>${today.length?today.map(t=>`<div class="row"><span>${esc(t.title)}</span><span class="mu">${fmt(t.due,{hour:'2-digit',minute:'2-digit',hour12:true})}</span></div>`).join(''):'<p class="mu">No tasks due today.</p>'}</div>
+<div class="grid2 g11"><div class="card"><h2>Today’s schedule</h2>${today.length?today.map(t=>`<div class="row"><span>${esc(t.title)}</span><span class="mu">${fmt(t.due,{hour:'2-digit',minute:'2-digit',hour12:true})}</span></div>`).join(''):'<p class="mu">No tasks due today.</p>'}</div>
 <div class="card"><h2>Upcoming</h2>${up.map(t=>`<div class="row"><span>${esc(t.title)}</span><span class="mu">${when(t.due)}</span></div>`).join('')||'<p class="mu">Nothing upcoming.</p>'}</div></div>`}
 function calv(){const y=cm.getFullYear(),m=cm.getMonth(),first=new Date(Date.UTC(y,m,1)).getUTCDay(),dim=new Date(Date.UTC(y,m+1,0)).getUTCDate(),tk=key(now());
 const map={};S.tasks.forEach(t=>{(map[key(t.due)]??=[]).push(t)});let cells='';
@@ -112,11 +117,15 @@ function render(){$('#v').innerHTML=view==='dash'?dash():view==='cal'?calv():his
 function tick(){$('#clk').textContent=fmt(now(),{weekday:'short',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false})}
 $('#tz').innerHTML=TZS.map(z=>`<option value="${z}">${z.replace('_',' ')}</option>`).join('');$('#tz').value=S.tz;
 $('#tz').onchange=e=>{S.tz=e.target.value;save();render();tick()};
-$('#nav').onclick=e=>{if(e.target.dataset.v){view=e.target.dataset.v;render()}};
+$('#nav').onclick=e=>{const b=e.target.closest('button');if(b){view=b.dataset.v;render()}};
 $('#v').onclick=e=>{const b=e.target;if(b.dataset.m){const[a,d]=b.dataset.m.split(':');move(a,+d)}else if(b.dataset.d)del(b.dataset.d);else if(b.dataset.c){cm=new Date(cm.getFullYear(),cm.getMonth()+ +b.dataset.c,1);render()}};
 $('#add').onclick=()=>{$('#fn').value='';$('#fd').value=new Date(now()+off(now(),S.tz)+2*H).toISOString().slice(0,16);$('#dlg').showModal()};
 $('#cx').onclick=()=>$('#dlg').close();
-$('#sv').onclick=()=>{const n=$('#fn').value.trim();if(!n||!$('#fd').value){$('#fn').focus();return}S.tasks.push({id:Date.now(),title:n,tag:$('#ft').value,due:toUTC($('#fd').value,S.tz),st:'todo',doneAt:null});log(`Added “${n}”`);save();$('#dlg').close();render()};
+$('#sv').onclick=()=>{const n=$('#fn').value.trim();if(!n||!$('#fd').value){$('#fn').focus();return}S.tasks.push({id:Date.now(),title:n,tag:$('#ft').value,due:toUTC($('#fd').value,S.tz),st:'todo',doneAt:null,rem:$('#fr').value===''?null:+$('#fr').value,sent:false});log(`Added “${n}”`);save();$('#dlg').close();render()};
 $('#th').onclick=()=>{const r=document.documentElement,dk=getComputedStyle(r).getPropertyValue('--bg').trim()==='#0f1524';r.dataset.theme=dk?'light':'dark'};
-render();tick();setInterval(tick,1000);setInterval(()=>{if(view==='dash'&&!$('#dlg').open)render()},60000);
+const toast=m=>{const d=document.createElement('div');d.className='toast';d.setAttribute('role','status');d.textContent=m;document.body.appendChild(d);setTimeout(()=>d.remove(),8000)};
+function bell(){const b=$('#bell');if(!('Notification' in window)){b.textContent='🔕 Not supported';return}b.textContent=Notification.permission==='granted'?'🔔 Reminders on':'🔔 Enable reminders'}
+$('#bell').onclick=async()=>{try{const p=await Notification.requestPermission();bell();toast(p==='granted'?'Phone notifications are on.':'Notifications are blocked. Allow them in your browser settings.')}catch(e){toast('Open this page in its own browser tab to allow notifications.')}};
+function remind(){let ch=false;S.tasks.forEach(t=>{if(t.st==='done'||t.rem==null||t.sent||now()<t.due-t.rem*6e4)return;t.sent=true;ch=true;const msg=`${t.title} is due ${t.rem?'in '+dur(t.rem*6e4):'now'} (${when(t.due)})`;toast('⏰ '+msg);try{if(navigator.vibrate)navigator.vibrate([200,100,200]);if(Notification.permission==='granted')new Notification('Workspace reminder',{body:msg,tag:'t'+t.id})}catch(e){}log(`Reminder: “${t.title}”`)});if(ch){save();render()}}
+render();tick();bell();remind();setInterval(tick,1000);setInterval(remind,15000);setInterval(()=>{if(view==='dash'&&!$('#dlg').open)render()},60000);
 </script></body></html>
